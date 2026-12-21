@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>نوتة حساب شغل شمس الدين</title>
+<style>
+:root{--blue:#173b70;--blue2:#2d68ad;--gold:#c79a35;--ink:#172235;--paper:#fff}
+*{box-sizing:border-box}body{margin:0;background:#eaf0f7;color:var(--ink);font-family:Tahoma,Arial,sans-serif}
+header{background:linear-gradient(135deg,#102b52,#2867a8);color:white;padding:18px 14px;text-align:center}
+header h1{font-size:22px;margin:0 0 6px}header p{margin:0;font-size:13px}
+main{max-width:950px;margin:14px auto;padding:0 10px}
+.sheet{background:var(--paper);border:2px solid #d9e2ee;border-radius:16px;padding:14px;margin-bottom:13px;box-shadow:0 5px 18px #183b6612}
+h2{font-size:17px;color:var(--blue);margin:0 0 12px;border-bottom:2px solid #e8eef6;padding-bottom:8px}
+label{display:block;font-weight:bold;font-size:13px;margin:7px 0 5px}
+input,textarea{width:100%;border:1px solid #cbd6e4;border-radius:9px;padding:10px;font:inherit;background:#fbfdff;color:#172235}
+textarea{min-height:85px;resize:vertical}
+.row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.nav{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+button{border:0;border-radius:10px;padding:11px 15px;font:inherit;font-weight:bold;background:var(--blue2);color:white}
+button.secondary{background:#e7edf6;color:var(--blue)}button.gold{background:var(--gold);color:#1d2633}
+#pageLabel{font-weight:bold;color:var(--blue)}
+.tablewrap{overflow-x:auto}table{width:100%;border-collapse:collapse;min-width:600px}
+th,td{border:1px solid #ccd7e4;padding:6px;text-align:center}th{background:#eaf1fa;color:var(--blue);font-size:13px}
+td input{min-width:75px;padding:7px;border:0;background:#f8fbff;text-align:center}
+.day{font-weight:bold;white-space:nowrap}
+canvas{width:100%;height:180px;border:1px dashed #9aabc0;border-radius:10px;background:white;touch-action:none}
+.small{font-size:12px;color:#64748b}
+@media(max-width:560px){.row{grid-template-columns:1fr}header h1{font-size:19px}.sheet{padding:11px}}
+@media print{body{background:white}.no-print,button{display:none!important}.sheet{box-shadow:none;break-inside:avoid}}
+</style>
+</head>
+<body>
+<header><h1>نوتة حساب شغل شمس الدين</h1><p>دفتر متابعة الحسابات اليومية — ١٠٠ صفحة</p></header>
+<main>
+<section class="sheet">
+<div class="nav no-print">
+<button class="secondary" id="prev">◀ السابق</button>
+<span id="pageLabel">الصفحة 1 من 100</span>
+<button class="secondary" id="next">التالي ▶</button>
+</div>
+<div class="row">
+<div><label for="contractor">اسم المقاول / صاحب الشغل</label><input id="contractor" placeholder="اكتب الاسم هنا"></div>
+<div><label for="weekStart">تاريخ بداية الأسبوع (السبت)</label><input id="weekStart" type="date"></div>
+</div>
+</section>
+<section class="sheet">
+<h2>الحساب اليومي — من السبت إلى الجمعة</h2>
+<div class="tablewrap"><table><thead><tr><th>اليوم</th><th>التاريخ</th><th>الخارج</th><th>الماكينة</th><th>المستلم</th><th>في الجيب</th></tr></thead><tbody id="days"></tbody></table></div>
+</section>
+<section class="sheet">
+<h2>ملاحظات الشغل</h2>
+<textarea id="notes" placeholder="اكتب أي ملاحظات أو تفاصيل..."></textarea>
+</section>
+<section class="sheet">
+<h2>مساحة كتابة أو رسم</h2>
+<p class="small">اكتب أو ارسم بإصبعك داخل المساحة.</p>
+<canvas id="pad" width="900" height="360"></canvas>
+<div class="nav no-print" style="margin-top:8px"><button class="secondary" id="clearPad">مسح الرسم</button><span class="small">يتم حفظ الصفحة عند الضغط على حفظ.</span></div>
+</section>
+<section class="sheet no-print">
+<div class="nav">
+<button id="save">حفظ الصفحة</button>
+<button class="secondary" id="clear">مسح بيانات الصفحة</button>
+<button class="gold" id="print">طباعة</button>
+</div>
+<p id="status" class="small" aria-live="polite"></p>
+</section>
+</main>
+<script>
+const DAYS=['السبت','الأحد','الإثنين','الثلاثاء','الأربعاء','الخميس','الجمعة'];
+let page=1, drawing=false, savedPad=null;
+const $=id=>document.getElementById(id);
+function key(){return 'shams_work_notebook_page_'+page}
+function makeRows(){
+ $('days').innerHTML='';
+ DAYS.forEach((d,i)=>{
+  const tr=document.createElement('tr');
+  tr.innerHTML=`<td class="day">${d}</td><td><input type="date" data-day="${i}" data-field="date"></td>
+  <td><input inputmode="decimal" data-day="${i}" data-field="out" placeholder="0"></td>
+  <td><input inputmode="decimal" data-day="${i}" data-field="machine" placeholder="0"></td>
+  <td><input inputmode="decimal" data-day="${i}" data-field="received" placeholder="0"></td>
+  <td><input inputmode="decimal" data-day="${i}" data-field="pocket" placeholder="0"></td>`;
+  $('days').appendChild(tr);
+ });
+}
+function formData(){
+ const fields=[...document.querySelectorAll('[data-field]')].map(x=>({day:x.dataset.day,field:x.dataset.field,value:x.value}));
+ return {contractor:$('contractor').value,weekStart:$('weekStart').value,notes:$('notes').value,fields,pad:$('pad').toDataURL()};
+}
+function load(){
+ $('pageLabel').textContent=`الصفحة ${page} من 100`;
+ const data=JSON.parse(localStorage.getItem(key())||'null');
+ $('contractor').value=data?.contractor||'';
+ $('weekStart').value=data?.weekStart||'';
+ $('notes').value=data?.notes||'';
+ document.querySelectorAll('[data-field]').forEach(x=>x.value='');
+ (data?.fields||[]).forEach(f=>{const x=document.querySelector(`[data-day="${f.day}"][data-field="${f.field}"]`);if(x)x.value=f.value});
+ clearCanvas();
+ if(data?.pad){const im=new Image();im.onload=()=>{const c=$('pad').getContext('2d');c.drawImage(im,0,0,$('pad').width,$('pad').height)};im.src=data.pad}
+ $('status').textContent='';
+}
+function save(){localStorage.setItem(key(),JSON.stringify(formData()));$('status').textContent='تم حفظ الصفحة '+page+' على هذا الجهاز.'}
+function clearCanvas(){const c=$('pad').getContext('2d');c.clearRect(0,0,$('pad').width,$('pad').height)}
+makeRows();load();
+$('prev').onclick=()=>{if(page>1){page--;load()}};
+$('next').onclick=()=>{if(page<100){page++;load()}};
+$('save').onclick=save;
+$('clear').onclick=()=>{if(confirm('تمسح بيانات الصفحة الحالية؟')){localStorage.removeItem(key());load();$('status').textContent='تم مسح بيانات الصفحة الحالية.'}};
+$('clearPad').onclick=clearCanvas;
+$('print').onclick=()=>{save();window.print()};
+const canvas=$('pad'),ctx=canvas.getContext('2d');ctx.lineWidth=3;ctx.lineCap='round';ctx.strokeStyle='#173b70';
+function pos(e){const r=canvas.getBoundingClientRect();return {x:(e.clientX-r.left)*canvas.width/r.width,y:(e.clientY-r.top)*canvas.height/r.height}}
+canvas.addEventListener('pointerdown',e=>{drawing=true;const p=pos(e);ctx.beginPath();ctx.moveTo(p.x,p.y);canvas.setPointerCapture(e.pointerId)});
+canvas.addEventListener('pointermove',e=>{if(!drawing)return;const p=pos(e);ctx.lineTo(p.x,p.y);ctx.stroke()});
+['pointerup','pointercancel','lostpointercapture'].forEach(n=>canvas.addEventListener(n,()=>drawing=false));
+</script>
+</body></html>
